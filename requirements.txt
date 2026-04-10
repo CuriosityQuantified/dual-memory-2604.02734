@@ -1,0 +1,25 @@
+# Neuro-Symbolic Dual Memory Framework Requirements
+# Paper: Aligning Progress and Feasibility (arXiv:2604.02734)
+
+# Core dependencies
+numpy>=1.24.0
+pyyaml>=6.0
+sentence-transformers>=2.2.0  # [SPECIFIED] §B.4: all-mpnet-base-v2
+
+# LLM integration
+openai>=1.0.0  # For gpt-4o-2024-11-20 [§B.2]
+
+# Environment dependencies (optional, for actual experiments)
+# alfworld>=0.3.0  # For ALFWorld experiments [§4.1]
+# webshop-env  # For WebShop experiments [§4.1] (if available)
+# textcraft  # For TextCraft experiments [§4.1] (if available)
+
+# Development dependencies
+pytest>=7.0.0
+jupyter>=1.0.0
+notebook>=6.0.0
+
+# Utilities
+tqdm>=4.65.0
+matplotlib>=3.7.0  # For visualization
+pandas>=2.0.0  # For results analysis

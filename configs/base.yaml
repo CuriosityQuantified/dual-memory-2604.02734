@@ -1,0 +1,203 @@
+# Neuro-Symbolic Dual Memory Framework Configuration
+# Paper: Aligning Progress and Feasibility (arXiv:2604.02734)
+# All parameters annotated with [SPECIFIED]/[UNSPECIFIED]/[ASSUMPTION] tags
+
+# =============================================================================
+# Training Configuration (§3.1, Eq. 2; §B.1, §B.2)
+# =============================================================================
+training:
+  n_training_tasks: 50  # [SPECIFIED] §3.1 - "explore 50 training tasks"
+  exploration_strategy: "react"  # [SPECIFIED] §3.1 - "employ the ReAct strategy"
+  disjoint_train_test: true  # [SPECIFIED] §B.1 - "strictly disjoint from the evaluation tasks"
+
+# =============================================================================
+# Model Configuration (§B.2)
+# =============================================================================
+model:
+  backbone: "gpt-4o-2024-11-20"  # [SPECIFIED] §B.2
+  temperature: 0.0  # [SPECIFIED] §B.2
+  agent_roles:  # [ASSUMPTION] Based on §3.2-3.4 descriptions
+    - "inductor"      # Feasibility Memory: rule induction from failures
+    - "distiller"     # Progress Memory: blueprint extraction from successes
+    - "blueprint_planner"   # Task blueprint generation
+    - "progress_monitor"    # Stage completion evaluation
+    - "actor"         # Action generation
+
+# =============================================================================
+# Progress Memory Configuration (§3.3, §B.4)
+# =============================================================================
+progress_memory:
+  embedding_model: "all-mpnet-base-v2"  # [SPECIFIED] §B.4
+  retrieval_metric: "cosine"  # [SPECIFIED] §B.4
+  
+  # Task-level retrieval (§B.4)
+  task_retrieval_k: 3  # [SPECIFIED] §B.4 - "retrieve the top 3 similar tasks"
+  
+  # Anchor-level retrieval (§B.4)
+  anchor_retrieval_k_alfworld: 3   # [SPECIFIED] §B.4 - "top 3 similar anchors in ALFWorld"
+  anchor_retrieval_k_webshop: 3    # [SPECIFIED] §B.4 - "top 3 similar anchors in WebShop"
+  anchor_retrieval_k_textcraft: 0  # [SPECIFIED] §B.4 - "do not use anchor-level retrieval in TextCraft"
+  
+  # [UNSPECIFIED] Blueprint structure - paper describes but doesn't formalize
+  blueprint_structure:
+    includes_task_instruction: true  # [ASSUMPTION] Matches Eq. 8: x represents task instruction
+    includes_progress_anchors: true  # [ASSUMPTION] Matches Eq. 8: {(p_l, c_l)} sequence
+    anchor_format: "semantic_stage"  # [ASSUMPTION] "Key semantic nodes in task progression"
+  
+  # [UNSPECIFIED] Positive trajectory threshold
+  success_threshold: 1.0  # [ASSUMPTION] Based on Eq. 7: y^(i) = 1 indicates success
+
+# =============================================================================
+# Feasibility Memory Configuration (§3.2)
+# =============================================================================
+feasibility_memory:
+  # Rule induction and selection (§3.2)
+  selection_strategy: "greedy_coverage"  # [SPECIFIED] §3.2 - "greedy selection strategy"
+  
+  # False rejection policy (§3.2)
+  strict_no_false_positives: true  # [SPECIFIED] §3.2 - "any rule that incorrectly blocks 
+                                  # a positive example is strictly discarded"
+  
+  # [UNSPECIFIED] Stopping conditions - mentioned but no values given
+  max_rules: 100  # [ASSUMPTION] Prevents rule explosion
+  min_coverage_gain: 0.01  # [ASSUMPTION] Marginal gain threshold
+  
+  # [UNSPECIFIED] Rule representation
+  rule_format: "python_function"  # [ASSUMPTION] "executable Python verification functions"
+  rule_compilation: "exec_compile"  # [ASSUMPTION] Runtime compilation of generated code
+  
+  # Rule function signature (§3.2, Eq. 5)
+  # f_r(o_t, g_t, a_t) -> (c_r, m_r, u_r)
+  #   o_t: pre-action observation
+  #   g_t: reconstructed scene graph
+  #   a_t: candidate action
+  #   c_r: binary legality decision (0 or 1)
+  #   m_r: error message string
+  #   u_r: correction suggestion string
+
+# =============================================================================
+# Interaction Budgets (§B.3)
+# =============================================================================
+interaction_budgets:
+  alfworld: 50   # [SPECIFIED] §B.3
+  webshop: 15    # [SPECIFIED] §B.3
+  textcraft: 40  # [SPECIFIED] §B.3
+  
+  # [UNSPECIFIED] Episode termination
+  early_termination_on_success: true  # [ASSUMPTION] Standard practice
+  early_termination_on_stuck: false   # [ASSUMPTION] Allow recovery attempts
+
+# =============================================================================
+# Scene Graph Configuration (§3.2, Eq. 3)
+# =============================================================================
+scene_graph:
+  # [ASSUMPTION] Based on §3.2: "lightweight environment-specific structured representation"
+  # Appendix B.6 referenced for details but content truncated in fetched paper
+  
+  reconstruction_operator: "gamma"  # [SPECIFIED] §3.2, Eq. 3 - "Γ(·) denotes deterministic reconstruction"
+  pomdp_compliant: true  # [SPECIFIED] §3.2 - "only uses information available under POMDP setting"
+  
+  components:  # [ASSUMPTION] Based on description: "entities, relations, and interface affordances"
+    - "entities"     # Objects in environment
+    - "relations"    # Spatial/object relationships
+    - "affordances"  # Action possibilities
+
+# =============================================================================
+# Validity Indicator (§B.5)
+# =============================================================================
+validity_indicator:
+  # [SPECIFIED] §B.5 - "explicit environmental rejection rather than general lack of progress"
+  definition: "explicit_rejection_only"
+  
+  # Invalid if:
+  # 1. Environment refuses to execute
+  # 2. Environment fails to recognize action
+  invalid_conditions:
+    - "environment_refusal"
+    - "action_not_recognized"
+  
+  # NOT invalid:
+  # - "sub_optimal_for_goal"  # [SPECIFIED] §B.5
+
+# =============================================================================
+# Dual-Alignment Inference (§3.4)
+# =============================================================================
+inference:
+  # [SPECIFIED] Blueprint generation (Eq. 10)
+  blueprint_generation: true
+  
+  # [SPECIFIED] Stage-aware retrieval (Eq. 11)
+  anchor_aligned_retrieval: true
+  
+  # [UNSPECIFIED] Iterative refinement limit (Eq. 12)
+  max_refinement_iterations: 3  # [ASSUMPTION] Balance quality vs. cost
+  
+  # [SPECIFIED] Progress Monitor (Eq. 13)
+  progress_monitor:
+    output_type: "binary"  # [SPECIFIED] u_t ∈ {0, 1}
+    triggers_stage_advance: true  # [SPECIFIED] "when u_t = 1, steps to next anchor"
+
+# =============================================================================
+# Evaluation Metrics (§4.2, §4.3)
+# =============================================================================
+metrics:
+  # [SPECIFIED] Success Rate (SR)
+  success_rate:
+    enabled: true
+    binary_threshold: 0.5  # Task completion indicator R(τ) ∈ {0, 1}
+  
+  # [SPECIFIED] Invalid Action Rate (IAR)
+  invalid_action_rate:
+    enabled: true
+    definition: "fraction of actions rejected by environment"
+  
+  # [SPECIFIED] Average Trajectory Length (ATL)
+  avg_trajectory_length:
+    enabled: true
+    include_only_successful: false  # [ASSUMPTION] All trajectories
+
+# =============================================================================
+# Environment-Specific Settings
+# =============================================================================
+environments:
+  alfworld:
+    task_types:  # [SPECIFIED] §4.1 - "six task types"
+      - "pick_and_place"
+      - "clean"
+      - "heat"
+      - "cool"
+      - "look"
+      - "pick_two_obj"
+    split: "unseen"  # [SPECIFIED] §4.1
+    n_test_tasks: 134  # [SPECIFIED] §4.1
+    
+  webshop:
+    n_test_tasks: 100  # [SPECIFIED] §4.1
+    scoring: true  # [SPECIFIED] §4.1 - "report both success rate and score"
+    
+  textcraft:
+    n_test_tasks: 100  # [SPECIFIED] §4.1
+    compositional: true  # [SPECIFIED] §4.1 - "recursively construct intermediate materials"
+
+# =============================================================================
+# Ablation Study Configuration (§4.3)
+# =============================================================================
+ablations:
+  # [SPECIFIED] Component ablation (Table 2)
+  w_o_progress_memory: false
+  w_o_feasibility_memory: false
+  w_o_both_memories: false
+  
+  # [SPECIFIED] Progress structure ablation (Table 3)
+  progress_variants:
+    - "no_memory"
+    - "standard_rag"           # Task-level only
+    - "blueprint_plus_task"    # Blueprint with task retrieval
+    - "blueprint_plus_anchor"  # Full implementation
+  
+  # [SPECIFIED] Feasibility mechanism ablation (Table 4)
+  feasibility_variants:
+    - "no_rules"
+    - "prompt_rules"          # Language-only constraints
+    - "verifier_rules"        # Executable Python
+    - "prompt_plus_verifier"  # Combined
